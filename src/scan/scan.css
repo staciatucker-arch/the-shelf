@@ -6,13 +6,13 @@
 .scan-inline { display: flex; gap: 0.5rem; align-items: center; }
 .scan-inline input { flex: 1; min-width: 0; }
 .scan-problem { color: var(--red); }
-.scan-stats { position: sticky; top: 0; z-index: 2; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.9rem 1rem; margin: 1rem 0; }
+.scan-stats { position: sticky; top: 0; z-index: 2; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.5rem 0.9rem; margin: 1rem 0; box-shadow: 0 6px 12px rgba(0,0,0,0.35); }
 .scan-headline { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
-.scan-big { font-family: var(--font-sign); font-size: 2.6rem; font-weight: 700; color: var(--accent); }
-.scan-breakdown { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 0.6rem 0 0; }
+.scan-big { font-family: var(--font-sign); font-size: 2rem; line-height: 1; font-weight: 700; color: var(--accent); }
+.scan-breakdown { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 0.35rem 0 0; }
 .scan-breakdown div { margin: 0; }
 .scan-breakdown dt { font-size: 0.8rem; color: var(--muted); }
-.scan-breakdown dd { margin: 0; font-weight: 700; font-size: 1.1rem; }
+.scan-breakdown dd { margin: 0; font-weight: 700; font-size: 1rem; }
 .scan-camera video { width: 100%; border-radius: var(--radius); background: #000; max-height: 45vh; object-fit: cover; }
 .scan-typed { margin: 0.75rem 0; }
 .scan-typed label, .scan-current label { display: block; margin: 0.6rem 0 0.3rem; color: var(--muted); font-size: 0.9rem; }
