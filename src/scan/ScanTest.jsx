@@ -13,7 +13,6 @@ import Login from '../components/Login.jsx'
 // CSV the person downloads.
 
 const LOG_KEY = 'shelf-scan-test-log-v1'
-const UPC_LOOKUP = 'https://api.upcitemdb.com/prod/trial/lookup?upc='
 const FORMATS = ['ean_13', 'upc_a', 'upc_e', 'ean_8']
 
 function loadLog() {
@@ -83,27 +82,24 @@ async function makeDetector() {
   }
 }
 
+// Through the `upc-lookup` Edge Function: UPCitemdb sends no CORS headers,
+// so a browser cannot ask it directly (Nano's first scan, 2026-11-29).
 async function lookupProduct(code) {
-  let res
-  try {
-    res = await fetch(UPC_LOOKUP + encodeURIComponent(code))
-  } catch (e) {
-    return { error: `Couldn't reach the barcode database (${e.message}). If this keeps happening, the browser may be blocking it.` }
+  const { data, error } = await supabase.functions.invoke('upc-lookup', { body: { code } })
+  if (error) {
+    const status = error.context?.status
+    if (status === 429) {
+      return { error: 'The barcode database says slow down: the free tier allows about 6 scans a minute and 100 a day. Wait a minute and tap Retry.' }
+    }
+    let detail = error.message
+    try {
+      detail = (await error.context?.json())?.error ?? detail
+    } catch {
+      // keep the generic message
+    }
+    return { error: `Couldn’t look up the barcode: ${detail}` }
   }
-  if (res.status === 429) {
-    return { error: 'The barcode database says slow down: the free tier allows about 6 scans a minute and 100 a day. Wait a minute and tap Retry.' }
-  }
-  let body = null
-  try {
-    body = await res.json()
-  } catch {
-    // handled below
-  }
-  if (!res.ok && body?.code !== 'INVALID_UPC') {
-    return { error: `The barcode database answered ${res.status}${body?.message ? `: ${body.message}` : ''}.` }
-  }
-  const item = body?.items?.[0]
-  return { title: item?.title ?? null }
+  return { title: data?.title ?? null }
 }
 
 function pct(v) {
