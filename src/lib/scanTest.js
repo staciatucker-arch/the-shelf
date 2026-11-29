@@ -21,38 +21,58 @@ const FORMAT_WORDS = [
   ['Digital', /\bdigital\b/i],
 ]
 
-const NOISE = [
-  /\[[^\]]*\]/g, // "[Blu-ray]", "[4K UHD]"
-  /\((?:[^()]*\b(?:blu[\s-]?ray|dvd|4k|uhd|digital|widescreen|full\s*screen|edition|region|steelbook|import|copy|disc|pack|set)\b[^()]*)\)/gi,
-  /\b(?:blu[\s-]?ray|dvds?|4k|uhd|ultra\s*hd|digital(?:\s*copy|\s*hd)?|hd|widescreen|full\s*screen|fullscreen|ws|steelbook|combo\s*pack|special\s*edition|collector'?s\s*edition|limited\s*edition|anniversary\s*edition|\d+(?:-|\s)?disc|region\s*\w+|new|sealed)\b/gi,
-  /\bmovie\b$/i,
-]
+// A format word, or a bracket, marks where the film's name ends and the
+// listing's sales copy begins. Everything from there on is dropped: Nano's
+// first scans came back as "Torn Curtain [DVD] Feature Modern Classic Action
+// Mystery Thriller…" and "The Fifth Element BLU-RAY Rmst".
+const FORMAT_CUT =
+  /[[(]|\b(?:blu[\s-]?ray|dvds?|4k|uhd|ultra\s*hd|hd\s*dvd|vhs|digital\s*(?:copy|hd)?|widescreen|wide\s*screen|full\s*screen|fullscreen|steelbook|rmst|remastered|restored|special\s*edition|collector'?s\s*edition|limited\s*edition|deluxe\s*edition|anniversary\s*edition|director'?s\s*cut|unrated|combo\s*pack|\d+(?:-|\s)?discs?|\d+(?:-|\s)?pack|region\s*\w+|import|sealed|brand\s*new|new\s*(?:&|and)\s*sealed)\b/i
+
+const LEADING_NOISE = /^(?:\s*(?:[[(][^\])]*\b(?:blu[\s-]?ray|dvds?|4k|uhd)\b[^\])]*[\])]|blu[\s-]?ray|dvds?|4k|uhd|ultra\s*hd)\s*[:\-–—]?\s*)+/i
+
+function tidy(text) {
+  return text
+    .replace(/\s+/g, ' ')
+    .replace(/[\s\-–—:+&/|,.]+$/g, '')
+    .replace(/^[\s\-–—:+&/|,.]+/g, '')
+    .trim()
+}
 
 /**
  * Turns a retail product name into a TMDB search phrase.
  *
  * "The Matrix (4K Ultra HD + Blu-ray + Digital)" → { query: "The Matrix",
  * formats: ["4K", "Blu-ray", "Digital"], series: false }. It never guesses a
- * film; it only strips what TMDB would choke on.
+ * film; it only cuts away what TMDB would choke on. `fallbacks` are shorter
+ * searches to try, in order, when the first finds nothing.
  */
 export function cleanProductTitle(raw) {
   const original = String(raw ?? '').trim()
   const formats = FORMAT_WORDS.filter(([, re]) => re.test(original)).map(([name]) => name)
   const series = /\bseasons?\b|\bseries\b|complete\s+(?:first|second|third|fourth|fifth|\d+(?:st|nd|rd|th))/i.test(original)
 
-  let query = original
-  for (const re of NOISE) query = query.replace(re, ' ')
-  query = query
-    .replace(/[+&/|,:;]+\s*$/g, ' ')
-    .replace(/\(\s*\)/g, ' ')
-    .replace(/\s*[-–—:+&/|,]\s*$/g, '')
-    .replace(/^\s*[-–—:+&/|,]\s*/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-  // Strip a trailing separator left behind once the format words are gone.
-  query = query.replace(/[\s\-–—:+&/|,]+$/g, '').trim()
+  let text = original.replace(LEADING_NOISE, '')
+  // The first cut point after the start: a title may open with its own
+  // brackets, as "(500) Days of Summer" does.
+  const cutRe = new RegExp(FORMAT_CUT.source, 'gi')
+  const cut = [...text.matchAll(cutRe)].find((m) => m.index > 0)
+  if (cut) text = text.slice(0, cut.index)
+  let query = tidy(text.replace(/\bmovie\b$/i, ''))
+  if (!query) query = original
 
-  return { query: query || original, formats, series }
+  // Shorter tries for when TMDB finds nothing: the part before a colon (a
+  // subtitle the listing added), then the words dropped one at a time from
+  // the end, down to two.
+  const fallbacks = []
+  const add = (q) => {
+    const t = tidy(q)
+    if (t && t.toLowerCase() !== query.toLowerCase() && !fallbacks.some((f) => f.toLowerCase() === t.toLowerCase())) fallbacks.push(t)
+  }
+  if (query.includes(':')) add(query.split(':')[0])
+  const words = query.split(' ')
+  for (let n = words.length - 1; n >= 2 && fallbacks.length < 5; n--) add(words.slice(0, n).join(' '))
+
+  return { query, formats, series, fallbacks }
 }
 
 /**

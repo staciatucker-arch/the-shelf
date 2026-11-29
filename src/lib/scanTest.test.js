@@ -58,3 +58,29 @@ test('toCsv quotes commas and quotes', () => {
   assert.match(csv, /"Dune, Part ""Two"""/)
   assert.match(csv, /Right film, top result/)
 })
+
+test('cleanProductTitle cuts sales copy after a bracket (Nano, 2026-11-29)', () => {
+  const r = cleanProductTitle('Torn Curtain [DVD] Feature Modern Classic Action Mystery Thriller Suspense Mystery Suspense Action Thriller Sus')
+  assert.equal(r.query, 'Torn Curtain')
+  assert.deepEqual(r.formats, ['DVD'])
+})
+
+test('cleanProductTitle cuts at a format word and its abbreviations', () => {
+  assert.equal(cleanProductTitle('The Fifth Element BLU-RAY Rmst').query, 'The Fifth Element')
+  assert.equal(cleanProductTitle('Labyrinth Blu-ray').query, 'Labyrinth')
+  assert.equal(cleanProductTitle('Blu-ray: Labyrinth').query, 'Labyrinth')
+  assert.equal(cleanProductTitle('Aliens - Special Edition').query, 'Aliens')
+})
+
+test('cleanProductTitle offers shorter fallbacks', () => {
+  const r = cleanProductTitle('Star Wars: The Empire Strikes Back Widescreen')
+  assert.equal(r.query, 'Star Wars: The Empire Strikes Back')
+  assert.equal(r.fallbacks[0], 'Star Wars')
+  assert.ok(r.fallbacks.includes('Star Wars: The Empire Strikes'))
+})
+
+test('cleanProductTitle keeps a title that starts with brackets of its own', () => {
+  assert.equal(cleanProductTitle('(500) Days of Summer [Blu-ray]').query, '(500) Days of Summer')
+  assert.equal(cleanProductTitle('[DVD] Alien').query, 'Alien')
+  assert.equal(cleanProductTitle('Mission: Impossible - Fallout 4K').query, 'Mission: Impossible - Fallout')
+})

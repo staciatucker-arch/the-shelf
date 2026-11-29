@@ -118,8 +118,8 @@ function Stats({ log }) {
       </div>
       <dl className="scan-breakdown">
         <div><dt>Barcode found</dt><dd>{pct(s.productRate)}</dd></div>
-        <div><dt>Then TMDB right</dt><dd>{pct(s.tmdbRate)}</dd></div>
-        <div><dt>Top result right</dt><dd>{pct(s.firstRate)}</dd></div>
+        <div><dt>TMDB right</dt><dd>{pct(s.tmdbRate)}</dd></div>
+        <div><dt>Top result</dt><dd>{pct(s.firstRate)}</dd></div>
       </dl>
     </section>
   )
@@ -353,30 +353,48 @@ function Current({ scan, onLog, onDiscard }) {
   const [edited, setEdited] = useState(false)
   const [note, setNote] = useState('')
 
-  const runSearch = useCallback(async (q, isSeries) => {
+  // Tries each query in turn until TMDB lists something. Only the first is
+  // the cleaned title; the rest are shorter automatic retries.
+  const runSearch = useCallback(async (queries, isSeries) => {
+    const list = Array.isArray(queries) ? queries : [queries]
     setState({ phase: 'searching' })
-    const res = await searchTmdb({ title: q, type: isSeries ? 'series' : 'film' })
-    if (res.error) setState({ phase: 'error', error: `TMDB search failed: ${res.error}` })
-    else setState({ phase: 'candidates', candidates: res.candidates, usedQuery: q })
+    for (let i = 0; i < list.length; i++) {
+      const res = await searchTmdb({ title: list[i], type: isSeries ? 'series' : 'film' })
+      if (res.error) {
+        setState({ phase: 'error', error: `TMDB search failed: ${res.error}` })
+        return
+      }
+      if (res.candidates.length > 0 || i === list.length - 1) {
+        if (i > 0) setQuery(list[i])
+        setState({ phase: 'candidates', candidates: res.candidates, usedQuery: list[i], shortened: i > 0 })
+        return
+      }
+    }
   }, [])
 
   const lookup = useCallback(async () => {
     setState({ phase: 'product' })
-    const product = await lookupProduct(scan.code)
-    if (product.error) {
-      setState({ phase: 'error', error: product.error, retry: true })
-      return
+    // A re-run of a logged scan already has its product name: no second
+    // barcode lookup, so it costs nothing against the daily allowance.
+    let title = scan.productTitle ?? null
+    if (!title) {
+      const product = await lookupProduct(scan.code)
+      if (product.error) {
+        setState({ phase: 'error', error: product.error, retry: true })
+        return
+      }
+      if (!product.title) {
+        setState({ phase: 'noProduct' })
+        return
+      }
+      title = product.title
     }
-    if (!product.title) {
-      setState({ phase: 'noProduct' })
-      return
-    }
-    const cleaned = cleanProductTitle(product.title)
-    scan.productTitle = product.title
+    const cleaned = cleanProductTitle(title)
+    scan.productTitle = title
     scan.formats = cleaned.formats
     setQuery(cleaned.query)
     setSeries(cleaned.series)
-    runSearch(cleaned.query, cleaned.series)
+    runSearch([cleaned.query, ...cleaned.fallbacks], cleaned.series)
   }, [scan, runSearch])
 
   useEffect(() => {
@@ -462,6 +480,7 @@ function Current({ scan, onLog, onDiscard }) {
           {state.phase === 'searching' && <p className="muted">Searching TMDB…</p>}
           {state.phase === 'candidates' && (
             <>
+              {state.shortened && <p className="muted small">Nothing for the full name, so it tried a shorter search.</p>}
               <p className="muted small">Tap the right film. {edited ? 'You edited the search, so this counts as “after editing”.' : ''}</p>
               {state.candidates.length === 0 && <p>TMDB found nothing for that search.</p>}
               <ul className="scan-candidates">
@@ -491,7 +510,7 @@ function Current({ scan, onLog, onDiscard }) {
   )
 }
 
-function LogList({ log, onChange, onRemove }) {
+function LogList({ log, onChange, onRemove, onRetry, busy }) {
   if (log.length === 0) return <p className="muted">No scans yet.</p>
   return (
     <ol className="scan-log" reversed>
@@ -501,6 +520,7 @@ function LogList({ log, onChange, onRemove }) {
             <strong>{e.tmdbTitle ?? e.productTitle ?? e.code}</strong>
             {e.tmdbYear ? ` (${e.tmdbYear})` : ''}
             <span className="muted small"> · {e.code}</span>
+            {e.query && e.query !== e.tmdbTitle && <div className="muted small">Searched: {e.query}</div>}
             {e.note && <div className="muted small">{e.note}</div>}
           </div>
           <div className="scan-inline">
@@ -509,6 +529,9 @@ function LogList({ log, onChange, onRemove }) {
                 <option key={k} value={k}>{label}</option>
               ))}
             </select>
+            {(e.outcome === 'wrong' || e.outcome === 'noProduct') && (
+              <button type="button" className="ghost" disabled={busy} onClick={() => onRetry(e)}>Try again</button>
+            )}
             <button type="button" className="ghost" aria-label="Remove this scan" onClick={() => onRemove(e.id)}>✕</button>
           </div>
         </li>
@@ -551,9 +574,23 @@ export default function ScanTest() {
   )
 
   function logIt(entry) {
-    const { seenBefore, ...rest } = entry
-    setLog((l) => [...l, rest])
+    const { seenBefore, replaces, ...rest } = entry
+    // A re-run replaces its old line in place, so the totals count each disc once.
+    setLog((l) => (replaces ? l.map((e) => (e.id === replaces ? { ...rest, id: replaces } : e)) : [...l, rest]))
     setCurrent(null)
+  }
+
+  function retry(e) {
+    if (current) return
+    setCurrent({
+      id: `${Date.now()}-${e.code}`,
+      code: e.code,
+      scannedAt: e.scannedAt,
+      productTitle: e.outcome === 'noProduct' ? undefined : e.productTitle,
+      replaces: e.id,
+      seenBefore: false,
+    })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   function download() {
@@ -588,6 +625,8 @@ export default function ScanTest() {
         log={log}
         onChange={(id, outcome) => setLog((l) => l.map((e) => (e.id === id ? { ...e, outcome } : e)))}
         onRemove={(id) => setLog((l) => l.filter((e) => e.id !== id))}
+        onRetry={retry}
+        busy={current !== null}
       />
       <div className="btn-row scan-left">
         <button type="button" onClick={download} disabled={log.length === 0}>Download CSV</button>
