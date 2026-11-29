@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { execSync } from 'node:child_process'
 import { VitePWA } from 'vite-plugin-pwa'
+import { fileURLToPath } from 'node:url'
 import { POSTER_CACHE, isPosterRequest } from './src/lib/cacheRules.js'
 
 // Which build is this? Shown in small grey type at the bottom of the
@@ -25,6 +26,16 @@ function buildStamp() {
 export default defineConfig({
   base: '/the-shelf/',
   define: { __BUILD_STAMP__: JSON.stringify(buildStamp()) },
+  // Two pages: the app, and the barcode scan test (scan-test.html), which is
+  // deliberately not linked from the app and never writes to the shelf.
+  build: {
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        scanTest: fileURLToPath(new URL('./scan-test.html', import.meta.url)),
+      },
+    },
+  },
   plugins: [
     react(),
     VitePWA({
@@ -54,7 +65,8 @@ export default defineConfig({
         // The privacy page is its own page, not the app. Without this the
         // installed app answers every address with itself, and the link to
         // the privacy page would just reopen the shelf.
-        navigateFallbackDenylist: [/\/privacy\.html$/],
+        // The same goes for the scan test page.
+        navigateFallbackDenylist: [/\/privacy\.html$/, /\/scan-test\.html$/],
         // Posters live on other origins (GitHub Pages and Supabase Storage).
         // Cache them at runtime so a revisited shelf loads instantly, but
         // never precache them — that would download the whole collection on
