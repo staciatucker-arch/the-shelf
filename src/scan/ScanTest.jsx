@@ -34,19 +34,53 @@ function saveLog(log) {
   }
 }
 
-/** Native BarcodeDetector where the browser has one (Chrome on Android), else ZXing in WebAssembly. */
+/** The ZXing WebAssembly reader, served from this site rather than a CDN. */
+async function wasmDetector() {
+  const [{ BarcodeDetector, prepareZXingModule }, { default: wasmUrl }] = await Promise.all([
+    import('barcode-detector/ponyfill'),
+    import('zxing-wasm/reader/zxing_reader.wasm?url'),
+  ])
+  prepareZXingModule({
+    overrides: { locateFile: (path, prefix) => (path.endsWith('.wasm') ? wasmUrl : prefix + path) },
+  })
+  return new BarcodeDetector({ formats: FORMATS })
+}
+
+/**
+ * Native BarcodeDetector where the browser has one (Chrome on Android), else
+ * ZXing in WebAssembly. Some browsers expose the native one but cannot run it
+ * ("Barcode detection service unavailable"), and a scan loop that swallows
+ * per-frame errors would then look like a camera that never reads. So the
+ * first native failure that is not just an undecodable frame switches to
+ * WebAssembly for good.
+ */
 async function makeDetector() {
+  let native = null
   if ('BarcodeDetector' in window) {
     try {
       const supported = await window.BarcodeDetector.getSupportedFormats()
       const wanted = FORMATS.filter((f) => supported.includes(f))
-      if (wanted.length) return { detector: new window.BarcodeDetector({ formats: wanted }), native: true }
+      if (wanted.length) native = new window.BarcodeDetector({ formats: wanted })
     } catch {
-      // fall through to the WebAssembly reader
+      native = null
     }
   }
-  const { BarcodeDetector } = await import('barcode-detector/ponyfill')
-  return { detector: new BarcodeDetector({ formats: FORMATS }), native: false }
+  const state = { native: Boolean(native), detector: native ?? (await wasmDetector()) }
+  return {
+    get native() {
+      return state.native
+    },
+    async detect(source) {
+      try {
+        return await state.detector.detect(source)
+      } catch (e) {
+        if (!state.native) throw e
+        state.native = false
+        state.detector = await wasmDetector()
+        return state.detector.detect(source)
+      }
+    },
+  }
 }
 
 async function lookupProduct(code) {
@@ -97,47 +131,87 @@ function Stats({ log }) {
 
 function Camera({ onCode, paused }) {
   const videoRef = useRef(null)
+  const photoRef = useRef(null)
   const [on, setOn] = useState(false)
   const [status, setStatus] = useState(null)
+  const [caps, setCaps] = useState({})
+  const [torch, setTorch] = useState(false)
+  const [zoom, setZoom] = useState(null)
   const streamRef = useRef(null)
+  const detectorRef = useRef(null)
   const pausedRef = useRef(paused)
   pausedRef.current = paused
+
+  const track = () => streamRef.current?.getVideoTracks()[0]
 
   const stop = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop())
     streamRef.current = null
     setOn(false)
+    setTorch(false)
   }, [])
 
   useEffect(() => stop, [stop])
 
+  async function detector() {
+    if (!detectorRef.current) detectorRef.current = await makeDetector()
+    return detectorRef.current
+  }
+
+  // Each camera feature is asked for only when the camera says it has it, and
+  // a refusal is ignored: a phone without a torch still scans.
+  async function apply(constraints) {
+    try {
+      await track()?.applyConstraints({ advanced: [constraints] })
+      return true
+    } catch {
+      return false
+    }
+  }
+
   async function start() {
     setStatus('Starting the camera…')
     if (!navigator.mediaDevices?.getUserMedia) {
-      setStatus('This browser can’t open the camera here. It needs the HTTPS site, not a local address. Type the number below instead.')
+      setStatus('This browser can’t open a live camera here. Use “Take a photo instead”, or type the number.')
       return
     }
     let found
     try {
-      found = await makeDetector()
+      found = await detector()
     } catch (e) {
       setStatus(`Couldn’t load the barcode reader: ${e.message}`)
       return
     }
     try {
+      // Ask for a sharp picture. Barcode bars are thin, and the default
+      // 640×480 stream blurs them into grey before autofocus even matters.
       streamRef.current = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+        },
         audio: false,
       })
     } catch (e) {
-      setStatus(`The camera didn’t open: ${e.message}`)
+      setStatus(`The camera didn’t open: ${e.message}. Try “Take a photo instead”.`)
       return
     }
     const video = videoRef.current
     video.srcObject = streamRef.current
     await video.play().catch(() => {})
+
+    const c = track()?.getCapabilities?.() ?? {}
+    setCaps(c)
+    if (c.focusMode?.includes('continuous')) await apply({ focusMode: 'continuous' })
+    // A little zoom lets the phone sit far enough back to focus. Most phones
+    // cannot focus closer than about 10 cm, which is where people hold a disc.
+    if (c.zoom) {
+      const z = Math.min(c.zoom.max, Math.max(c.zoom.min, 2))
+      if (await apply({ zoom: z })) setZoom(z)
+    }
     setOn(true)
-    setStatus(found.native ? 'Point at the barcode.' : 'Point at the barcode. (Using the WebAssembly reader.)')
+    setStatus(null)
 
     let last = ''
     let lastAt = 0
@@ -145,7 +219,7 @@ function Camera({ onCode, paused }) {
       if (!streamRef.current) return
       if (!pausedRef.current && video.readyState >= 2) {
         try {
-          const codes = await found.detector.detect(video)
+          const codes = await found.detect(video)
           const code = normaliseCode(codes[0]?.rawValue)
           // The same code seen again within 3 seconds is the same disc still in view.
           if (code && !(code === last && Date.now() - lastAt < 3000)) {
@@ -158,22 +232,94 @@ function Camera({ onCode, paused }) {
           // a frame that fails to decode is normal; try the next one
         }
       }
-      setTimeout(tick, 250)
+      setTimeout(tick, 200)
     }
     tick()
   }
 
+  async function refocus() {
+    if (caps.focusMode?.includes('single-shot')) {
+      await apply({ focusMode: 'single-shot' })
+      setTimeout(() => caps.focusMode?.includes('continuous') && apply({ focusMode: 'continuous' }), 1200)
+    } else if (caps.focusMode?.includes('continuous')) {
+      // Re-asking for continuous focus makes many phones hunt again.
+      await apply({ focusMode: 'manual' })
+      await apply({ focusMode: 'continuous' })
+    }
+  }
+
+  async function toggleTorch() {
+    if (await apply({ torch: !torch })) setTorch(!torch)
+  }
+
+  async function changeZoom(z) {
+    if (await apply({ zoom: z })) setZoom(z)
+  }
+
+  // The fallback: the phone's own camera app, which focuses and exposes far
+  // better than a browser stream, then the same reader on the still photo.
+  async function fromPhoto(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setStatus('Reading the photo…')
+    try {
+      const found = await detector()
+      const bitmap = await createImageBitmap(file)
+      const codes = await found.detect(bitmap)
+      const code = normaliseCode(codes[0]?.rawValue)
+      if (code) {
+        setStatus(null)
+        onCode(code)
+      } else {
+        setStatus('No barcode found in that photo. Fill the frame with the barcode, keep it sharp, and try again.')
+      }
+    } catch (err) {
+      setStatus(`Couldn’t read the photo: ${err.message}`)
+    }
+  }
+
   return (
     <div className="scan-camera">
-      <video ref={videoRef} playsInline muted hidden={!on} />
+      <div className="scan-viewer" hidden={!on}>
+        <video ref={videoRef} playsInline muted onClick={refocus} />
+        <div className="scan-guide" aria-hidden="true" />
+        <p className="scan-hint">Tap the picture to refocus</p>
+      </div>
+      {on && (
+        <div className="scan-controls">
+          {caps.torch && (
+            <button type="button" className={torch ? '' : 'ghost'} onClick={toggleTorch} aria-pressed={torch}>
+              {torch ? 'Light on' : 'Light'}
+            </button>
+          )}
+          {caps.zoom && zoom != null && (
+            <label className="scan-zoom">
+              Zoom
+              <input
+                type="range"
+                min={caps.zoom.min}
+                max={Math.min(caps.zoom.max, 5)}
+                step={caps.zoom.step || 0.1}
+                value={zoom}
+                onChange={(e) => changeZoom(Number(e.target.value))}
+              />
+            </label>
+          )}
+        </div>
+      )}
       <div className="btn-row scan-left">
         {on ? (
           <button type="button" className="ghost" onClick={stop}>Stop camera</button>
         ) : (
           <button type="button" onClick={start}>Scan with camera</button>
         )}
+        <button type="button" className="ghost" onClick={() => photoRef.current?.click()}>Take a photo instead</button>
+        <input ref={photoRef} type="file" accept="image/*" capture="environment" hidden onChange={fromPhoto} />
       </div>
-      {status && <p className="muted small">{paused && on ? 'Paused while you check this one.' : status}</p>}
+      {on && !paused && <p className="muted small">Hold the barcode inside the box, about 15 cm (6 in) away. It reads on its own.</p>}
+      {on && paused && <p className="muted small">Paused while you check this one.</p>}
+      {status && <p className="muted small">{status}</p>}
     </div>
   )
 }

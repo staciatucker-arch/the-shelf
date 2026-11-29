@@ -28,3 +28,12 @@
 .scan-log li { display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; padding: 0.4rem 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .scan-log select { max-width: 15rem; }
 .scan-footer { margin-top: 2rem; }
+.scan-viewer { position: relative; }
+.scan-viewer video { display: block; cursor: pointer; }
+.scan-guide { position: absolute; left: 12%; right: 12%; top: 32%; bottom: 32%; border: 2px solid var(--accent); border-radius: 8px; box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.25); pointer-events: none; }
+.scan-viewer { overflow: hidden; border-radius: var(--radius); }
+.scan-hint { position: absolute; bottom: 0.4rem; left: 0; right: 0; text-align: center; margin: 0; font-size: 0.8rem; color: #fff; text-shadow: 0 1px 2px #000; pointer-events: none; }
+.scan-controls { display: flex; gap: 0.75rem; align-items: center; margin-top: 0.5rem; flex-wrap: wrap; }
+.scan-controls button { margin: 0; }
+.scan-zoom { display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 10rem; color: var(--muted); font-size: 0.9rem; }
+.scan-zoom input { flex: 1; }
