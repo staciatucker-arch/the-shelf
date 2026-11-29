@@ -25,7 +25,8 @@ import { kindOf } from './wishlist.js'
 /**
  * Turn what the photo reader returned into one entry per spine.
  *
- * Accepts strings or `{ title, season }`. Blank titles go. Overlapping
+ * Accepts strings or `{ title, season, kind }` (kind is the reader's guess:
+ * film, series, box_set, music or unsure). Blank titles go. Overlapping
  * photos (left half, right half) read the same spine twice, so a repeat of
  * the same title and season is dropped — keeping the first.
  */
@@ -36,13 +37,18 @@ export function cleanReadings(readings) {
     const title = displayTitle(typeof raw === 'string' ? raw : raw?.title).replace(/\s+/g, ' ')
     if (title === '') continue
     const season = seasonHint(typeof raw === 'string' ? null : raw?.season)
-    const key = `${titleSortKey(title)}|${season ?? ''}`
+    const kind = KINDS.has(raw?.kind) ? raw.kind : 'unsure'
+    // A title in another script has no sort key (it keeps only a-z and 0-9),
+    // so it is compared as written instead — or every one would collide.
+    const key = `${titleSortKey(title) || title.toLowerCase()}|${season ?? ''}`
     if (seen.has(key)) continue
     seen.add(key)
-    out.push({ title, season })
+    out.push({ title, season, kind })
   }
   return out
 }
+
+const KINDS = new Set(['film', 'series', 'box_set', 'music', 'unsure'])
 
 function seasonHint(value) {
   const n = Number(value)
@@ -122,7 +128,8 @@ function containsWords(big, small) {
 /**
  * Where one row of the check-off list stands.
  *
- *   'owned'     the same record is on the shelf already: skipped
+ *   'owned'     the same record is on the shelf already: skipped, unless a
+ *               person said it is another copy (another format)
  *   'season'    ticked, but a show still needs its season chosen
  *   'type'      ticked with no match, and nobody has said what it is
  *   'ready'     ticked and complete — this one will be added
@@ -131,7 +138,8 @@ function containsWords(big, small) {
  */
 export function rowState(row, films) {
   if (row.skipped) return 'skipped'
-  if (row.match && shelfCheck({ match: row.match, season: seasonOf(row), readTitle: row.title }, films).owned) {
+  // "Add another copy" — Raw on Blu-ray beside Raw on DVD is two discs.
+  if (!row.extraCopy && row.match && shelfCheck({ match: row.match, season: seasonOf(row), readTitle: row.title }, films).owned) {
     return 'owned'
   }
   if (!row.ticked) return 'open'
@@ -185,4 +193,50 @@ export function filmRowFor(row, { id, format = '', genreOptions = null } = {}) {
   form.formats = chosenFormat ? [chosenFormat] : []
 
   return newFilmRow(form, { id, match, season })
+}
+
+/**
+ * What to search TMDB for. The reader gives a foreign title as printed with
+ * the English one in brackets — "呪怨 (Ju-on: The Grudge)" — and TMDB finds
+ * the English one; a bracket after an ordinary title is left alone.
+ */
+export function searchTermFor(title) {
+  const text = String(title ?? '').trim()
+  const m = text.match(/^(.*?)\s*\(([^()]+)\)\s*$/)
+  if (m && /[^\u0000-\u024f]/.test(m[1])) return m[2].trim()
+  return text
+}
+
+/**
+ * Which TMDB list to look in first, from what the reader said. Box sets and
+ * music are not looked up at all: sets are recorded, not matched (settled
+ * 2026-09-14), and music videos are rarely on TMDB.
+ */
+export function searchPlan({ kind = 'unsure', season = null } = {}) {
+  if (kind === 'box_set') return { search: [], type: 'Box set' }
+  if (kind === 'music') return { search: [], type: 'Music' }
+  if (kind === 'series' || season != null) return { search: ['Series', 'Movie'], type: '' }
+  return { search: ['Movie', 'Series'], type: '' }
+}
+
+/** A new row for the check-off list, from one reading. Nothing ticked. */
+export function newRow(reading, key) {
+  return {
+    key,
+    read: reading.title,
+    title: reading.title,
+    seasonHint: reading.season ?? null,
+    kind: reading.kind ?? 'unsure',
+    candidates: null,
+    match: null,
+    ticked: false,
+    skipped: false,
+    extraCopy: false,
+    seasonChosen: false,
+    season: null,
+    type: searchPlan(reading).type,
+    format: null,
+    error: null,
+    saved: false,
+  }
 }
