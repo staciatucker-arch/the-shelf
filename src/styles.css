@@ -2196,3 +2196,78 @@ button.danger {
    drops to its own line instead. */
 .triggers-head { flex-wrap: wrap; }
 .triggers-title-row { flex-shrink: 0; white-space: nowrap; }
+
+/* --- Add a whole shelf (2026-11-29, designed with Dana) ------------------ */
+.bulk-body {
+  padding: 1rem 1.1rem;
+  overflow-y: auto;
+  min-height: 0;
+}
+.bulk-lede { margin: 0 0 0.8rem; }
+.bulk-unreadable { color: var(--orange); margin: 0 0 0.8rem; }
+.bulk-start { display: grid; gap: 1rem; }
+.bulk-photos { display: grid; gap: 0.4rem; justify-items: start; }
+.bulk-photo-list, .bulk-fold-list, .bulk-list { list-style: none; margin: 0; padding: 0; }
+.bulk-photo-list li, .bulk-fold-list li {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.bulk-typed textarea { width: 100%; margin-top: 0.3rem; }
+.bulk-format { border: none; margin: 0; padding: 0; }
+.bulk-format legend { padding: 0; font-weight: 700; }
+.bulk-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
+.bulk-chips .chip {
+  margin: 0; min-height: 44px; padding: 0 0.9rem;
+  background: var(--field-bg); color: var(--text);
+  border: 1px solid var(--field-line); border-radius: 999px;
+}
+.bulk-chips .chip-on { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
+.bulk-actions { display: flex; justify-content: flex-end; gap: 0.6rem; flex-wrap: wrap; }
+
+.bulk-row {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.7rem;
+  margin-bottom: 0.6rem;
+  background: var(--surface2);
+}
+.bulk-row-on { border-color: var(--accent); }
+.bulk-row-main { display: flex; align-items: center; gap: 0.6rem; }
+.bulk-tick { width: 26px; height: 26px; flex: none; accent-color: var(--accent); margin: 0; }
+.bulk-row-what { display: flex; align-items: center; gap: 0.6rem; min-width: 0; flex: 1; cursor: pointer; }
+.bulk-art { width: 40px; height: 60px; object-fit: cover; border-radius: 4px; flex: none; }
+.bulk-row-text { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.bulk-row-actions { display: flex; flex-wrap: wrap; gap: 0 0.2rem; margin-top: 0.2rem; }
+.bulk-season, .bulk-nomatch, .bulk-row-format, .bulk-search { margin-top: 0.5rem; }
+.bulk-season select, .bulk-nomatch input, .bulk-nomatch select, .bulk-row-format select { width: 100%; }
+.bulk-nomatch { display: grid; gap: 0.5rem; }
+.bulk-search { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.bulk-search input { flex: 1 1 10rem; min-width: 0; }
+.bulk-search .form-hint { flex-basis: 100%; }
+.bulk-others { margin-top: 0.4rem; }
+.bulk-fold { margin-top: 0.8rem; }
+.bulk-fold summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--muted); }
+.bulk-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  padding: 0.75rem 1.1rem calc(0.75rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.bulk-count { margin: 0; font-size: 0.85rem; color: var(--muted); }
+.bulk-done { display: grid; gap: 0.8rem; }
+.find-card-bulk { margin: 0 0 0.8rem; }
+/* Same boxes as the add/edit form, so the list reads as part of the app. */
+.bulk-body textarea,
+.bulk-body select {
+  width: 100%;
+  padding: 0.6rem 0.7rem;
+  margin-top: 0.25rem;
+  background: var(--field-bg);
+  color: var(--text);
+  border: 1px solid var(--field-line);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 1rem;
+  min-height: 44px;
+}
+.bulk-search select { width: auto; margin-top: 0; }

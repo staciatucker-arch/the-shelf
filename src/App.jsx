@@ -13,6 +13,7 @@ import OptionsManager from './components/OptionsManager.jsx'
 import WishForm from './components/WishForm.jsx'
 import WishlistPanel, { WishRow } from './components/WishlistPanel.jsx'
 import WatchNext from './components/WatchNext.jsx'
+import BulkAdd from './components/BulkAdd.jsx'
 import ShareSelectBar from './components/ShareSelectBar.jsx'
 import {
   otherNames,
@@ -145,6 +146,7 @@ export default function App() {
   // After a film is added that is also on the wishlist: { film, match }.
   const [addedNotice, setAddedNotice] = useState(null)
   const [watchNextOpen, setWatchNextOpen] = useState(false)
+  const [bulkOpen, setBulkOpen] = useState(false)
   // Sharing (Stacia, 2026-11-21, after Dana): no message box. Share in the
   // select bar, or on a film's panel, sends the text straight to the phone's
   // share menu, or copies it where there is none. A short line says what
@@ -346,6 +348,7 @@ export default function App() {
     setFocusWishId(null)
     setAddedNotice(null)
     setWatchNextOpen(false)
+    setBulkOpen(false)
     setShareNotice('')
     setSelecting(null)
     setMovingWishId(null)
@@ -468,7 +471,7 @@ export default function App() {
 
   const panelOpen = Boolean(
     openFilmId || editingFilmId || addingFilm || managingOptions ||
-      wishlistOpen || wishForm || watchNextOpen || triggerSettingsOpen,
+      wishlistOpen || wishForm || watchNextOpen || triggerSettingsOpen || bulkOpen,
   )
   const loaded = films !== null
 
@@ -1074,6 +1077,10 @@ export default function App() {
               setOpenFilmId(id)
             }}
             onCancel={closeAdding}
+            onBulk={() => {
+              closeAdding()
+              setBulkOpen(true)
+            }}
             onSaved={async (row) => {
               const result = await addFilm(row)
               // The new film opens on success, so the thing just added is the
@@ -1165,6 +1172,27 @@ export default function App() {
                   }
                 : undefined
             }
+          />
+        </ErrorBoundary>
+      )}
+
+      {bulkOpen && (
+        <ErrorBoundary
+          overlay
+          title="Add a whole shelf stopped working."
+          detail={SAVE_UNKNOWN}
+          onDismiss={() => setBulkOpen(false)}
+          dismissLabel="Close"
+        >
+          <BulkAdd
+            films={films ?? []}
+            options={options}
+            onAdd={addFilm}
+            onClose={() => setBulkOpen(false)}
+            onOpenFilm={(id) => {
+              setBulkOpen(false)
+              setOpenFilmId(id)
+            }}
           />
         </ErrorBoundary>
       )}

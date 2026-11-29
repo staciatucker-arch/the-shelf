@@ -123,6 +123,7 @@ export default function FilmForm({
   onSaved,
   onDelete,
   countReviews,
+  onBulk,
 }) {
   const adding = !film
 
@@ -588,6 +589,15 @@ export default function FilmForm({
                  instruction, the fields with bold labels, then Add to Shelf
                  and Cancel at the end of the card, after the match step. */
               <div className="find-card">
+                {/* ⚠ Draft wording (2026-11-29). Dana's pick A1: the whole-
+                    shelf route starts where adding already starts. */}
+                {onBulk && (
+                  <p className="find-card-bulk">
+                    <button type="button" className="link-button" onClick={onBulk} disabled={busy}>
+                      Add a whole shelf from photos
+                    </button>
+                  </p>
+                )}
                 {titleField}
                 {typeField}
                 {matchBlock}
