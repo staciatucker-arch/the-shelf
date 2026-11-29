@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cleanReadings, countStates, filmRowFor, readingsFromText, rowState, shelfCheck } from './bulkAdd.js'
+import { cleanReadings, countStates, filmRowFor, newRow, readingsFromText, rowState, searchPlan, searchTermFor, shelfCheck } from './bulkAdd.js'
 
 // The shelf the 2026-11-29 photo test ran against, cut down.
 const films = [
@@ -20,18 +20,18 @@ test('cleanReadings drops blanks and the same spine read twice', () => {
   assert.deepEqual(
     cleanReadings(['The Fly', '  ', { title: 'Supernatural', season: 1 }, 'the fly', { title: 'Supernatural', season: '2' }]),
     [
-      { title: 'The Fly', season: null },
-      { title: 'Supernatural', season: 1 },
-      { title: 'Supernatural', season: 2 },
+      { title: 'The Fly', season: null, kind: 'unsure' },
+      { title: 'Supernatural', season: 1, kind: 'unsure' },
+      { title: 'Supernatural', season: 2, kind: 'unsure' },
     ],
   )
 })
 
 test('readingsFromText takes one title a line and strips list markers', () => {
   assert.deepEqual(readingsFromText('1. The Fly\n- The Road Warrior\n\n• synnack init.system'), [
-    { title: 'The Fly', season: null },
-    { title: 'The Road Warrior', season: null },
-    { title: 'synnack init.system', season: null },
+    { title: 'The Fly', season: null, kind: 'unsure' },
+    { title: 'The Road Warrior', season: null, kind: 'unsure' },
+    { title: 'synnack init.system', season: null, kind: 'unsure' },
   ])
 })
 
@@ -129,4 +129,35 @@ test('filmRowFor without a match keeps the title as read and is unverified', () 
   assert.deepEqual(row.formats, ['DVD'], 'a row’s own format beats the batch’s')
   assert.equal(row.tmdb_id, null)
   assert.equal(row.tmdb_verified, false)
+})
+
+test('another copy of a film already on the shelf can be added on purpose', () => {
+  assert.equal(rowState({ title: 'Scream', match: scream, extraCopy: true }, films), 'open')
+  assert.equal(rowState({ title: 'Scream', match: scream, extraCopy: true, ticked: true }, films), 'ready')
+})
+
+test('searchTermFor uses the English title in brackets only after a foreign one', () => {
+  assert.equal(searchTermFor('呪怨 (Ju-on: The Grudge)'), 'Ju-on: The Grudge')
+  assert.equal(searchTermFor('Flatliners (1990)'), 'Flatliners (1990)')
+  assert.equal(searchTermFor('The Fly'), 'The Fly')
+})
+
+test('searchPlan: box sets and music are never searched; a season means TV first', () => {
+  assert.deepEqual(searchPlan({ kind: 'box_set' }), { search: [], type: 'Box set' })
+  assert.deepEqual(searchPlan({ kind: 'music' }), { search: [], type: 'Music' })
+  assert.deepEqual(searchPlan({ kind: 'film', season: 2 }).search, ['Series', 'Movie'])
+  assert.deepEqual(searchPlan({ kind: 'unsure' }).search, ['Movie', 'Series'])
+})
+
+test('newRow starts unticked, with the Type a box set or music needs', () => {
+  const row = newRow({ title: 'Alien Quadrilogy', season: null, kind: 'box_set' }, 'k1')
+  assert.equal(row.ticked, false)
+  assert.equal(row.type, 'Box set')
+  assert.equal(rowState({ ...row, ticked: true }, films), 'ready')
+})
+
+test('titles in another script are not all treated as one', () => {
+  const out = cleanReadings([{ title: '呪怨', kind: 'film' }, { title: '劇場版', kind: 'film' }])
+  assert.equal(out.length, 2)
+  assert.equal(out[0].kind, 'film')
 })
