@@ -544,6 +544,7 @@ export default function ScanTest() {
   const [session, setSession] = useState(undefined)
   const [log, setLog] = useState(loadLog)
   const [current, setCurrent] = useState(null)
+  const scannerRef = useRef(null)
   const [storageOk, setStorageOk] = useState(true)
   const [confirmClear, setConfirmClear] = useState(false)
 
@@ -577,7 +578,14 @@ export default function ScanTest() {
     const { seenBefore, replaces, ...rest } = entry
     // A re-run replaces its old line in place, so the totals count each disc once.
     setLog((l) => (replaces ? l.map((e) => (e.id === replaces ? { ...rest, id: replaces } : e)) : [...l, rest]))
+    doneWithCurrent()
+  }
+
+  // Back up to the scanner after each disc, so the next one needs no
+  // scrolling (Nano, 2026-12-06). Waits a frame for the result card to go.
+  function doneWithCurrent() {
     setCurrent(null)
+    requestAnimationFrame(() => scannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
 
   function retry(e) {
@@ -615,10 +623,12 @@ export default function ScanTest() {
 
       <Stats log={log} />
 
-      <Camera onCode={onCode} paused={current !== null} />
-      {!current && <TypedCode onCode={onCode} />}
+      <div ref={scannerRef} className="scan-scanner">
+        <Camera onCode={onCode} paused={current !== null} />
+        {!current && <TypedCode onCode={onCode} />}
+      </div>
 
-      {current && <Current key={current.id} scan={current} onLog={logIt} onDiscard={() => setCurrent(null)} />}
+      {current && <Current key={current.id} scan={current} onLog={logIt} onDiscard={doneWithCurrent} />}
 
       <h2>Log</h2>
       <LogList

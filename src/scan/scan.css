@@ -37,3 +37,5 @@
 .scan-controls button { margin: 0; }
 .scan-zoom { display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 10rem; color: var(--muted); font-size: 0.9rem; }
 .scan-zoom input { flex: 1; }
+/* Leaves room for the pinned stats box when scrolling back to the scanner. */
+.scan-scanner { scroll-margin-top: 8.5rem; }
