@@ -39,3 +39,9 @@
 .scan-zoom input { flex: 1; }
 /* Leaves room for the pinned stats box when scrolling back to the scanner. */
 .scan-scanner { scroll-margin-top: 8.5rem; }
+.scan-photos { margin: 0.5rem 0 0.75rem; }
+.scan-photo-row { display: flex; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.25rem; }
+.scan-photo-row img { height: 120px; width: auto; max-width: 110px; object-fit: contain; background: #fff; border-radius: 6px; flex: none; }
+.scan-photos p { margin: 0.5rem 0 0; }
+.scan-cover button { margin-top: 0.4rem; }
+.scan-cover-stat { margin: 0.3rem 0 0; color: var(--muted); }
