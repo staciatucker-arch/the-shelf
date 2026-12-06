@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react'
 import { execSync } from 'node:child_process'
 import { VitePWA } from 'vite-plugin-pwa'
 import { fileURLToPath } from 'node:url'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
 import { POSTER_CACHE, isPosterRequest } from './src/lib/cacheRules.js'
 
 // Which build is this? Shown in small grey type at the bottom of the
@@ -18,6 +20,29 @@ function buildStamp() {
   } catch {
     return 'dev'
   }
+}
+
+// The scan test installs as its own home-screen app (Nano, 2026-12-06).
+// vite-plugin-pwa puts the app's manifest on every page, so Chrome's
+// "Install" on scan-test.html offered The Shelf itself, which was already
+// installed. This swaps in the scan test's own manifest, on that page only.
+// It runs after the build is written, because the PWA plugin adds its link
+// late enough that an earlier HTML hook never sees it.
+const scanTestManifest = {
+  name: 'scan-test-manifest',
+  apply: 'build',
+  enforce: 'post',
+  writeBundle(options) {
+    const file = path.join(options.dir, 'scan-test.html')
+    if (!existsSync(file)) return
+    const html = readFileSync(file, 'utf8')
+    const swapped = html.replace(
+      /<link rel="manifest"[^>]*>/,
+      '<link rel="manifest" href="/the-shelf/scan-test.webmanifest">',
+    )
+    if (swapped === html) throw new Error('scan-test.html: no manifest link to replace')
+    writeFileSync(file, swapped)
+  },
 }
 
 // base must match the GitHub Pages path: staciatucker-arch.github.io/the-shelf/
@@ -38,6 +63,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    scanTestManifest,
     VitePWA({
       // 'prompt' — never swap the running app out from under someone
       // mid-edit. The banner asks; the person decides. This is what replaces

@@ -1,0 +1,17 @@
+{
+  "id": "/the-shelf/scan-test.html",
+  "name": "Shelf Scan Test",
+  "short_name": "Scan Test",
+  "description": "Barcode to TMDB match test for The Shelf",
+  "start_url": "/the-shelf/scan-test.html",
+  "scope": "/the-shelf/scan-test.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#120712",
+  "background_color": "#260F26",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
