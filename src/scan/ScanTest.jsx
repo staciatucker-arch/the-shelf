@@ -99,7 +99,7 @@ async function lookupProduct(code) {
     }
     return { error: `Couldn’t look up the barcode: ${detail}` }
   }
-  return { title: data?.title ?? null }
+  return { title: data?.title ?? null, images: Array.isArray(data?.images) ? data.images : null }
 }
 
 function pct(v) {
@@ -121,6 +121,11 @@ function Stats({ log }) {
         <div><dt>TMDB right</dt><dd>{pct(s.tmdbRate)}</dd></div>
         <div><dt>Top result</dt><dd>{pct(s.firstRate)}</dd></div>
       </dl>
+      {s.photoChecked > 0 && (
+        <p className="scan-cover-stat small">
+          Photo came back {pct(s.photoRate)} · exact cover {s.coverJudged ? `${s.coverUsable} of ${s.coverJudged}` : '–'}
+        </p>
+      )}
     </section>
   )
 }
@@ -352,6 +357,10 @@ function Current({ scan, onLog, onDiscard }) {
   const [state, setState] = useState({ phase: 'product' })
   const [edited, setEdited] = useState(false)
   const [note, setNote] = useState('')
+  // Product photos are shown, never stored: only how many came back and the
+  // person's yes / no reach the log.
+  const [images, setImages] = useState([])
+  const [cover, setCover] = useState(scan.coverUsable ?? null)
 
   // Tries each query in turn until TMDB lists something. Only the first is
   // the cleaned title; the rest are shorter automatic retries.
@@ -388,6 +397,11 @@ function Current({ scan, onLog, onDiscard }) {
         return
       }
       title = product.title
+      // null: the server is older than the photo feature, so nothing is known.
+      if (product.images) {
+        setImages(product.images)
+        scan.imageCount = product.images.length
+      }
     }
     const cleaned = cleanProductTitle(title)
     scan.productTitle = title
@@ -407,6 +421,7 @@ function Current({ scan, onLog, onDiscard }) {
       query: state.usedQuery ?? query,
       outcome,
       note: note.trim() || undefined,
+      coverUsable: scan.imageCount > 0 ? cover : undefined,
       ...extra,
     })
   }
@@ -421,6 +436,21 @@ function Current({ scan, onLog, onDiscard }) {
       <p className="scan-code">Barcode {scan.code}</p>
       {scan.seenBefore && <p className="muted small">You scanned this one earlier in the test.</p>}
       {scan.productTitle && <p className="scan-product">“{scan.productTitle}”</p>}
+      {images.length > 0 && (
+        <div className="scan-photos">
+          <div className="scan-photo-row">
+            {images.map((src) => (
+              <img key={src} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.hidden = true }} />
+            ))}
+          </div>
+          <p className="small">Is one of these the exact cover of this disc?</p>
+          <div className="btn-row scan-left scan-cover">
+            <button type="button" className={cover === true ? '' : 'ghost'} aria-pressed={cover === true} onClick={() => setCover(cover === true ? null : true)}>Yes</button>
+            <button type="button" className={cover === false ? '' : 'ghost'} aria-pressed={cover === false} onClick={() => setCover(cover === false ? null : false)}>No</button>
+          </div>
+        </div>
+      )}
+      {scan.productTitle && scan.imageCount === 0 && <p className="muted small">No product photo came back for this barcode.</p>}
 
       {state.phase === 'product' && <p className="muted">Looking up the barcode…</p>}
 
@@ -510,7 +540,7 @@ function Current({ scan, onLog, onDiscard }) {
   )
 }
 
-function LogList({ log, onChange, onRemove, onRetry, busy }) {
+function LogList({ log, onChange, onCover, onRemove, onRetry, busy }) {
   if (log.length === 0) return <p className="muted">No scans yet.</p>
   return (
     <ol className="scan-log" reversed>
@@ -529,6 +559,17 @@ function LogList({ log, onChange, onRemove, onRetry, busy }) {
                 <option key={k} value={k}>{label}</option>
               ))}
             </select>
+            {e.imageCount > 0 && (
+              <select
+                aria-label="Cover photo"
+                value={e.coverUsable === true ? 'yes' : e.coverUsable === false ? 'no' : ''}
+                onChange={(ev) => onCover(e.id, ev.target.value === 'yes' ? true : ev.target.value === 'no' ? false : undefined)}
+              >
+                <option value="">Cover?</option>
+                <option value="yes">Cover: exact</option>
+                <option value="no">Cover: not it</option>
+              </select>
+            )}
             {(e.outcome === 'wrong' || e.outcome === 'noProduct') && (
               <button type="button" className="ghost" disabled={busy} onClick={() => onRetry(e)}>Try again</button>
             )}
@@ -596,6 +637,8 @@ export default function ScanTest() {
       scannedAt: e.scannedAt,
       productTitle: e.outcome === 'noProduct' ? undefined : e.productTitle,
       replaces: e.id,
+      imageCount: e.imageCount,
+      coverUsable: e.coverUsable,
       seenBefore: false,
     })
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -636,6 +679,7 @@ export default function ScanTest() {
         onChange={(id, outcome) => setLog((l) => l.map((e) => (e.id === id ? { ...e, outcome } : e)))}
         onRemove={(id) => setLog((l) => l.filter((e) => e.id !== id))}
         onRetry={retry}
+        onCover={(id, coverUsable) => setLog((l) => l.map((e) => (e.id === id ? { ...e, coverUsable } : e)))}
         busy={current !== null}
       />
       <div className="btn-row scan-left">

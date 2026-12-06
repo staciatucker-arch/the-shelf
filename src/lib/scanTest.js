@@ -110,6 +110,26 @@ export function summarise(log) {
     tmdbRate: pct(success, productFound),
     // How often a fully automatic "take the top result" would have been right.
     firstRate: pct(by.first, total),
+    ...coverStats(counted, pct),
+  }
+}
+
+// Product photos (2026-12-06, Nano): of the scans whose barcode was found,
+// how many brought a photo, and of those judged, how many showed this exact
+// edition's cover. Scans logged before photos were shown carry no
+// imageCount and are left out of both.
+function coverStats(counted, pct) {
+  const withInfo = counted.filter((e) => e.outcome !== 'noProduct' && typeof e.imageCount === 'number')
+  const withPhoto = withInfo.filter((e) => e.imageCount > 0)
+  const judged = withPhoto.filter((e) => e.coverUsable === true || e.coverUsable === false)
+  const usable = judged.filter((e) => e.coverUsable === true).length
+  return {
+    photoChecked: withInfo.length,
+    photoCount: withPhoto.length,
+    photoRate: pct(withPhoto.length, withInfo.length),
+    coverJudged: judged.length,
+    coverUsable: usable,
+    coverRate: pct(usable, judged.length),
   }
 }
 
@@ -130,6 +150,8 @@ export const CSV_COLUMNS = [
   'tmdb_title',
   'tmdb_year',
   'result_rank',
+  'image_count',
+  'cover_usable',
   'note',
 ]
 
@@ -147,6 +169,8 @@ export function toCsv(log) {
       e.tmdbTitle,
       e.tmdbYear,
       e.rank,
+      e.imageCount,
+      e.coverUsable === true ? 'yes' : e.coverUsable === false ? 'no' : '',
       e.note,
     ]
       .map(csvCell)

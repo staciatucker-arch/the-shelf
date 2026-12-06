@@ -84,3 +84,26 @@ test('cleanProductTitle keeps a title that starts with brackets of its own', () 
   assert.equal(cleanProductTitle('[DVD] Alien').query, 'Alien')
   assert.equal(cleanProductTitle('Mission: Impossible - Fallout 4K').query, 'Mission: Impossible - Fallout')
 })
+
+test('summarise counts product photos and usable covers', () => {
+  const s = summarise([
+    { outcome: 'first', imageCount: 2, coverUsable: true },
+    { outcome: 'first', imageCount: 1, coverUsable: false },
+    { outcome: 'listed', imageCount: 1 },
+    { outcome: 'wrong', imageCount: 0 },
+    { outcome: 'noProduct', imageCount: 0 },
+    { outcome: 'first' },
+  ])
+  assert.equal(s.photoChecked, 4)
+  assert.equal(s.photoCount, 3)
+  assert.equal(s.photoRate, 75)
+  assert.equal(s.coverJudged, 2)
+  assert.equal(s.coverUsable, 1)
+  assert.equal(s.coverRate, 50)
+})
+
+test('toCsv writes image count and cover answer', () => {
+  const csv = toCsv([{ code: '1', outcome: 'first', imageCount: 2, coverUsable: true }])
+  assert.match(csv.split('\n')[0], /image_count,cover_usable/)
+  assert.match(csv.split('\n')[1], /,2,yes,/)
+})
