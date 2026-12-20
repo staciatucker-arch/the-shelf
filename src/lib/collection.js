@@ -128,6 +128,7 @@ export const EMPTY_FILTERS = {
   genres: [],
   occasions: [],
   watched: [],
+  covers: [],
   blanks: [],
 }
 
@@ -162,6 +163,7 @@ export function availableFilterValues(films) {
     genres: collect((f) => f.genres),
     occasions: collect((f) => f.occasions),
     watched: WATCHED_STATES.filter((state) => films.some(state.matches)),
+    covers: COVER_STATES.filter((state) => films.some(state.matches)),
   }
 }
 
@@ -180,6 +182,17 @@ export const WATCHED_STATES = [
     label: 'Not recorded',
     matches: (f) => !f.never_watched && !f.last_watched_on,
   },
+]
+
+/**
+ * The Cover filter (Nano, 2026-12-20): your own photo, a TMDB poster standing
+ * in for one, or nothing. A scan from the old app counts as a photo; the
+ * older imported TMDB covers count as TMDB, which is what they are.
+ */
+export const COVER_STATES = [
+  { value: 'photo', label: 'Your photo', matches: (f) => Boolean(f.poster_url) && f.poster_source !== 'tmdb' },
+  { value: 'tmdb', label: 'TMDB poster', matches: (f) => Boolean(f.poster_url) && f.poster_source === 'tmdb' },
+  { value: 'none', label: 'No cover', matches: (f) => !f.poster_url },
 ]
 
 /** The six "Show Blanks" checkboxes — the data-cleanup workflow. */
@@ -205,6 +218,9 @@ function matchesFilters(film, filters) {
     filters.watched.length &&
     !WATCHED_STATES.some((state) => filters.watched.includes(state.value) && state.matches(film))
   ) {
+    return false
+  }
+  if (filters.covers?.length && !COVER_STATES.some((state) => filters.covers.includes(state.value) && state.matches(film))) {
     return false
   }
 

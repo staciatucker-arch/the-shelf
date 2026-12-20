@@ -178,3 +178,19 @@ test('a one-line edition is not searched — it is an edition, not contents', ()
   const film = norm({ id: 1, title: 'Kill Bill', edition: 'Volume 1' })
   assert.deepEqual(filterAgain([film], 'volume', NO_FILTERS), [])
 })
+
+test('Cover filter: your photo, TMDB poster, no cover (2026-12-20)', async () => {
+  const { filterFilms: ff, EMPTY_FILTERS: none, availableFilterValues: avail } = await import('./collection.js')
+  const films = [
+    { title: 'Scan', poster_url: 'https://x/a.jpg', poster_source: 'upload' },
+    { title: 'Old', poster_url: 'https://x/b.jpg', poster_source: 'github' },
+    { title: 'Tmdb', poster_url: 'https://image.tmdb.org/c.jpg', poster_source: 'tmdb' },
+    { title: 'Bare', poster_url: null, poster_source: null },
+  ].map((f) => ({ formats: [], genres: [], occasions: [], ...f }))
+  const pick = (covers) => ff(films, '', { ...none, covers }).map((f) => f.title)
+  assert.deepEqual(pick(['photo']), ['Scan', 'Old'])
+  assert.deepEqual(pick(['tmdb']), ['Tmdb'])
+  assert.deepEqual(pick(['none']), ['Bare'])
+  assert.deepEqual(pick(['tmdb', 'none']), ['Tmdb', 'Bare'])
+  assert.deepEqual(avail(films).covers.map((c) => c.value), ['photo', 'tmdb', 'none'])
+})

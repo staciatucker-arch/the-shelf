@@ -6,6 +6,7 @@ const GROUPS = [
   { key: 'types', label: 'Type' },
   { key: 'statuses', label: 'Status' },
   { key: 'watched', label: 'Last watched' },
+  { key: 'covers', label: 'Cover' },
   { key: 'genres', label: 'Genre' },
   { key: 'occasions', label: 'Occasion' },
   { key: 'universes', label: 'Universe' },

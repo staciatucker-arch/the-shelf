@@ -14,7 +14,7 @@ import {
   withCurrent,
 } from '../lib/filmForm.js'
 import { newId } from '../lib/ids.js'
-import { clearedPosterColumns, ownedObjectPath } from '../lib/poster.js'
+import { clearedPosterColumns, ownedObjectPath, placeholderPosterWrite } from '../lib/poster.js'
 import { useBackToClose } from './useBackToClose.js'
 import { removePoster, uploadPoster } from '../lib/posterStorage.js'
 import { mapTmdbGenres } from '../lib/tmdbGenres.js'
@@ -307,6 +307,15 @@ export default function FilmForm({
           ? clearedPosterColumns()
           : null
 
+      // No photo chosen: a matched film shows TMDB's poster as a placeholder
+      // until one is (Nano, 2026-12-20). See placeholderPosterWrite.
+      const placeholder = placeholderPosterWrite({
+        film: adding ? null : film,
+        match,
+        matchTouched: adding || matchTouched,
+        coverTouched: Boolean(poster),
+      })
+
       // Step 2 — one write, whatever it carries.
       const result = await onSaved(
         adding
@@ -315,6 +324,7 @@ export default function FilmForm({
               match,
               season,
               poster: uploaded ? { publicUrl: uploaded.publicUrl, path: uploaded.path } : null,
+              placeholder,
             })
           : {
               ...(patch ?? {}),
@@ -322,7 +332,7 @@ export default function FilmForm({
               // Last word on season_number: it is only ever stored beside the
               // label the picker wrote (review B1).
               ...seasonNumberPatch(opened, form, { picked: season, matchTouched }),
-              ...(posterWrite ?? {}),
+              ...(posterWrite ?? placeholder ?? {}),
             },
       )
 

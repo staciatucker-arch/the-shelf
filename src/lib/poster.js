@@ -212,3 +212,55 @@ export function ownedObjectPath(film) {
   const path = String(film.poster_storage_path ?? '').trim()
   return path === '' ? null : path
 }
+
+// ---------------------------------------------------------------------------
+// TMDB posters as placeholders (Nano, 2026-12-20, for the beta)
+// ---------------------------------------------------------------------------
+// A matched film with no photo shows TMDB's poster until somebody takes one,
+// so a new household's shelf is not a wall of grey boxes. Only TMDB's web
+// address is saved (poster_source 'tmdb', no storage path), exactly like the
+// older imported TMDB covers: nothing is copied into the bucket, and
+// `ownedObjectPath` already refuses to delete one. A photo replaces it the
+// usual way. The card shows a small "TMDB" tag on such a cover.
+
+/** The source value a placeholder carries. */
+export const TMDB_SOURCE = 'tmdb'
+
+const TMDB_IMAGES = 'https://image.tmdb.org/'
+
+/** The three poster columns for a match's TMDB poster, or null if it has none. */
+export function tmdbPlaceholderColumns(match) {
+  const url = String(match?.poster_url ?? '').trim()
+  if (!url.startsWith(TMDB_IMAGES)) return null
+  return { poster_url: url, poster_source: TMDB_SOURCE, poster_storage_path: null }
+}
+
+/** True when this film's cover is a TMDB placeholder rather than a photo. */
+export function isTmdbPlaceholder(film) {
+  return film?.poster_source === TMDB_SOURCE && Boolean(film?.poster_url)
+}
+
+/**
+ * What a save should write to the poster columns because of the TMDB match,
+ * or null for "leave them alone".
+ *
+ *   film          the row as opened (null when adding)
+ *   match         the chosen TMDB candidate (null when unmatched)
+ *   matchTouched  whether the match changed in this form (always true-ish
+ *                 for an add: pass true)
+ *   coverTouched  whether a photo was chosen or the cover cleared in this
+ *                 form; that choice always wins
+ *
+ * A photo, or a cover from the old app, is never replaced by a placeholder.
+ * A film whose cover is already a placeholder follows its match: a new match
+ * brings that film's poster, and removing the match removes the poster.
+ */
+export function placeholderPosterWrite({ film = null, match = null, matchTouched = false, coverTouched = false }) {
+  if (coverTouched || !matchTouched) return null
+  const current = film?.poster_url ? film.poster_source : null
+  const mayReplace = current == null || current === TMDB_SOURCE
+  if (!mayReplace) return null
+  const next = tmdbPlaceholderColumns(match)
+  if (next) return next
+  return current === TMDB_SOURCE ? clearedPosterColumns() : null
+}

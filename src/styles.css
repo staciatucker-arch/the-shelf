@@ -2221,3 +2221,19 @@ button.danger {
   letter-spacing: 0.02em;
   pointer-events: none;
 }
+
+/* A TMDB poster standing in for a photo (2026-12-20): a small tag in the
+   cover's corner, so a placeholder is never mistaken for your own scan. */
+.tmdb-tag {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(13, 37, 63, 0.88);
+  color: #01b4e4;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
