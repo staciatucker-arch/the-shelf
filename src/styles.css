@@ -166,6 +166,12 @@ h1 {
   border: 1px solid var(--line);
   border-radius: 12px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  /* Never taller than the gap between the header and the bottom bar, and
+     scrolls inside itself: with Send feedback open it ran under the bottom
+     bar on a phone, with no way to reach Send (Nano, 2026-12-20). */
+  max-height: calc(100dvh - 9.5rem - var(--bottom-bar-h) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .user-menu .user-email { margin: 0 0 0.6rem; font-size: 0.85rem; word-break: break-all; }
 .user-menu .stats { margin-bottom: 0.6rem; }
