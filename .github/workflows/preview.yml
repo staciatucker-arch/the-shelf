@@ -1,0 +1,23 @@
+# A push to the preview branch republishes the site, preview copy included.
+#
+# Pages only accepts a deploy that runs from main, so this does not deploy
+# anything itself: it starts "Deploy to Pages" on main, which builds main at
+# /the-shelf/ and the preview branch at /the-shelf/preview/ (see deploy.yml).
+# The live app is rebuilt from main unchanged, so testers see nothing new.
+
+name: Publish the preview copy
+
+on:
+  push:
+    branches: [preview]
+
+permissions:
+  actions: write
+
+jobs:
+  start-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main
