@@ -311,7 +311,15 @@ export default function PosterPicker({ film, chosen, upcoming = null, onChoose, 
           ) : null}
         </div>
 
-        <p className="poster-caption muted">{caption}</p>
+        {/* The TMDB line is green so it stands out (Nano, 2026-12-20). */}
+        <p
+          className={
+            'poster-caption ' +
+            (existingIsTmdb && existingUrl && !chosen ? 'poster-caption-tmdb' : 'muted')
+          }
+        >
+          {caption}
+        </p>
 
         {error && (
           <p className="error" role="alert">

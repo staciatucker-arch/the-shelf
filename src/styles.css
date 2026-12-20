@@ -2237,3 +2237,7 @@ button.danger {
   letter-spacing: 0.04em;
   pointer-events: none;
 }
+
+/* "Using TMDB's poster for now…" in the Cover box: green, so it pops
+   (Nano, 2026-12-20). */
+.poster-caption-tmdb { color: var(--green); font-weight: 700; }
