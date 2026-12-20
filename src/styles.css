@@ -2320,3 +2320,13 @@ button.danger {
   min-height: 44px;
 }
 .bulk-search select { width: auto; margin-top: 0; }
+
+/* "Check this one" on a doubtful spine or match (Nano, 2026-12-20). Orange,
+   so it reads as "look here", not as an error. */
+.bulk-row-check { border-left: 4px solid var(--orange); }
+.bulk-row-check.bulk-row-on { border-color: var(--accent); border-left-color: var(--orange); }
+.bulk-check { margin: 0.45rem 0 0; color: var(--orange); font-size: 0.9rem; }
+.bulk-check strong { display: block; }
+.bulk-check ul { margin: 0.1rem 0 0; padding-left: 1.1rem; }
+.bulk-check-count { color: var(--orange); }
+.bulk-row-format input { width: 100%; }

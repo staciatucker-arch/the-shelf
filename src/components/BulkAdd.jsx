@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  checkReasons,
   cleanReadings,
   countStates,
   filmRowFor,
@@ -81,7 +82,7 @@ export default function BulkAdd({ films, options, onAdd, onClose, onOpenFilm }) 
       setStartError(photos.length > 0 ? 'No titles could be read in that photo.' : 'Add a photo or type some titles first.')
       return
     }
-    const fresh = readings.map((r, i) => newRow(r, `r${i}-${Date.now()}`))
+    const fresh = readings.map((r, i) => newRow(r, `r${i}-${Date.now()}`, { formats }))
     setRows(fresh)
     setUnreadable(missed)
     setStep('list')
@@ -99,7 +100,9 @@ export default function BulkAdd({ films, options, onAdd, onClose, onOpenFilm }) 
     patchRow(row.key, { searching: true, error: null })
     const term = searchTermFor(row.title)
     for (const type of plan.search) {
-      const result = await searchTmdb({ title: term, type })
+      // A year printed on the spine narrows the search (remakes); the
+      // function tries again without it when that finds nothing.
+      const result = await searchTmdb({ title: term, year: row.readYear ?? undefined, type })
       if (result.error) {
         patchRow(row.key, { searching: false, error: result.error, candidates: [] })
         return
@@ -148,6 +151,7 @@ export default function BulkAdd({ films, options, onAdd, onClose, onOpenFilm }) 
   const owned = rows.filter((r) => !r.saved && rowState(r, shelf) === 'owned')
   const skipped = rows.filter((r) => !r.saved && rowState(r, shelf) === 'skipped')
   const failed = rows.filter((r) => r.saveError && !r.saved)
+  const toCheck = active.filter((r) => checkReasons(r).length > 0).length
 
   return (
     <div className="detail-overlay" role="presentation" onClick={busy ? undefined : onClose}>
@@ -189,6 +193,12 @@ export default function BulkAdd({ films, options, onAdd, onClose, onOpenFilm }) 
               <p className="bulk-lede">
                 Tick each one that’s right. Nothing is added until you press the button at the bottom.
               </p>
+              {toCheck > 0 && (
+                <p className="form-hint bulk-check-count">
+                  {toCheck === 1 ? '1 title is' : `${toCheck} titles are`} marked “Check this one”. Look at
+                  {toCheck === 1 ? ' it' : ' those'} closely before you tick.
+                </p>
+              )}
               {unreadable > 0 && (
                 <p className="form-hint bulk-unreadable">
                   {unreadable === 1 ? '1 spine' : `${unreadable} spines`} couldn’t be read. Add{' '}
@@ -473,7 +483,7 @@ function BulkRow({ row, state, shelf, formats, batchFormat, types, disabled, onP
   }, [match, row.title, row.seasonChosen, row.season, shelf])
 
   function choose(candidate) {
-    onPatch({ match: candidate, ticked: true, seasonChosen: false, season: null })
+    onPatch({ match: candidate, matchChosen: true, ticked: true, seasonChosen: false, season: null })
     setMode(null)
   }
 
@@ -493,9 +503,10 @@ function BulkRow({ row, state, shelf, formats, batchFormat, types, disabled, onP
 
   const others = (row.candidates ?? []).filter((c) => c !== match)
   const rowFormat = row.format ?? batchFormat
+  const reasons = checkReasons(row)
 
   return (
-    <li className={'bulk-row' + (row.ticked ? ' bulk-row-on' : '')}>
+    <li className={'bulk-row' + (row.ticked ? ' bulk-row-on' : '') + (reasons.length > 0 ? ' bulk-row-check' : '')}>
       <div className="bulk-row-main">
         <input
           id={id}
@@ -520,6 +531,7 @@ function BulkRow({ row, state, shelf, formats, batchFormat, types, disabled, onP
                 </strong>
                 <span className="form-hint muted">
                   {isTv ? 'Television' : 'Film'} · read as “{row.read}”
+                  {row.edition ? ` · ${row.edition}` : ''}
                 </span>
               </span>
             </>
@@ -541,6 +553,17 @@ function BulkRow({ row, state, shelf, formats, batchFormat, types, disabled, onP
           )}
         </label>
       </div>
+
+      {reasons.length > 0 && (
+        <div className="bulk-check" role="note">
+          <strong>Check this one</strong>
+          <ul>
+            {reasons.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {notes.map((film) => (
         <p key={film.id} className="form-hint duplicate-note">
@@ -631,6 +654,20 @@ function BulkRow({ row, state, shelf, formats, batchFormat, types, disabled, onP
               </option>
             ))}
           </select>
+        </label>
+      )}
+
+      {row.ticked && (
+        <label htmlFor={`${id}-edition`} className="bulk-row-format">
+          Edition
+          <input
+            id={`${id}-edition`}
+            type="text"
+            value={row.edition ?? ''}
+            placeholder="e.g. Special Edition"
+            disabled={disabled}
+            onChange={(e) => onPatch({ edition: e.target.value })}
+          />
         </label>
       )}
 

@@ -1,5 +1,6 @@
 import { displayTitle, titleSortKey } from './collection.js'
 import { applyMatch, blankForm, newFilmRow } from './filmForm.js'
+import { tmdbPlaceholderColumns } from './poster.js'
 import { kindOf } from './wishlist.js'
 
 // Adding a whole shelf at once — pure rules, no React, no Supabase.
@@ -25,27 +26,59 @@ import { kindOf } from './wishlist.js'
 /**
  * Turn what the photo reader returned into one entry per spine.
  *
- * Accepts strings or `{ title, season, kind }` (kind is the reader's guess:
- * film, series, box_set, music or unsure). Blank titles go. Overlapping
+ * Accepts strings or `{ title, season, kind, format, year, edition, sure,
+ * doubt }` (kind is the reader's guess: film, series, box_set, music or
+ * unsure; format is what the spine shows: DVD, Blu-ray, 4K or unknown; year
+ * and edition only when printed on the spine; sure is false when any part of
+ * the title was a guess, and doubt says why). Blank titles go. Overlapping
  * photos (left half, right half) read the same spine twice, so a repeat of
- * the same title and season is dropped — keeping the first.
+ * the same title and season is dropped, keeping the first, unless the first
+ * was unsure and the repeat is sure.
  */
 export function cleanReadings(readings) {
-  const seen = new Set()
+  const seen = new Map()
   const out = []
   for (const raw of readings ?? []) {
-    const title = displayTitle(typeof raw === 'string' ? raw : raw?.title).replace(/\s+/g, ' ')
+    const obj = typeof raw === 'string' ? {} : raw ?? {}
+    const title = displayTitle(typeof raw === 'string' ? raw : obj.title).replace(/\s+/g, ' ')
     if (title === '') continue
-    const season = seasonHint(typeof raw === 'string' ? null : raw?.season)
-    const kind = KINDS.has(raw?.kind) ? raw.kind : 'unsure'
+    const season = seasonHint(obj.season)
+    const kind = KINDS.has(obj.kind) ? obj.kind : 'unsure'
+    const reading = {
+      title,
+      season,
+      kind,
+      format: FORMATS.has(obj.format) ? obj.format : null,
+      year: yearHint(obj.year),
+      edition: textOrNull(obj.edition),
+      // Typed titles are what a person meant, so they count as sure.
+      sure: obj.sure !== false,
+      doubt: obj.sure === false ? textOrNull(obj.doubt) : null,
+    }
     // A title in another script has no sort key (it keeps only a-z and 0-9),
-    // so it is compared as written instead — or every one would collide.
+    // so it is compared as written instead, or every one would collide.
     const key = `${titleSortKey(title) || title.toLowerCase()}|${season ?? ''}`
-    if (seen.has(key)) continue
-    seen.add(key)
-    out.push({ title, season, kind })
+    if (seen.has(key)) {
+      const i = seen.get(key)
+      if (!out[i].sure && reading.sure) out[i] = reading
+      continue
+    }
+    seen.set(key, out.length)
+    out.push(reading)
   }
   return out
+}
+
+const FORMATS = new Set(['DVD', 'Blu-ray', '4K'])
+
+function yearHint(value) {
+  const n = Number(value)
+  return Number.isInteger(n) && n >= 1880 && n <= 2100 ? n : null
+}
+
+function textOrNull(value) {
+  const text = String(value ?? '').trim()
+  return text === '' ? null : text
 }
 
 const KINDS = new Set(['film', 'series', 'box_set', 'music', 'unsure'])
@@ -176,7 +209,9 @@ export function countStates(rows, films) {
  * With a match: TMDB's title and year, genres the shelf has words for, Type
  * from the list TMDB keeps it in, and the season a person picked.
  * Without one: the title as read (or as corrected) and the Type a person
- * chose. Either way, the batch's format, and no cover.
+ * chose. Either way, the row's format (the spine's, or the batch's), the
+ * edition printed on the spine, and, for a match, TMDB's poster as a
+ * placeholder cover (Nano, 2026-12-20), exactly as Add film saves one.
  */
 export function filmRowFor(row, { id, format = '', genreOptions = null } = {}) {
   const match = row.match ?? null
@@ -191,8 +226,10 @@ export function filmRowFor(row, { id, format = '', genreOptions = null } = {}) {
   }
   const chosenFormat = String(row.format ?? format ?? '').trim()
   form.formats = chosenFormat ? [chosenFormat] : []
+  if (row.edition) form.edition = String(row.edition).trim()
 
-  return newFilmRow(form, { id, match, season })
+  const placeholder = match ? tmdbPlaceholderColumns(match) : null
+  return newFilmRow(form, { id, match, season, placeholder })
 }
 
 /**
@@ -219,8 +256,18 @@ export function searchPlan({ kind = 'unsure', season = null } = {}) {
   return { search: ['Movie', 'Series'], type: '' }
 }
 
+/**
+ * The format a row starts with: what the spine showed, spelled the way the
+ * shelf's own Format list spells it; else null, meaning "the batch's".
+ */
+export function formatFor(reading, formats = []) {
+  const read = String(reading?.format ?? '').toLowerCase()
+  if (read === '') return null
+  return (formats ?? []).find((f) => String(f).toLowerCase() === read) ?? null
+}
+
 /** A new row for the check-off list, from one reading. Nothing ticked. */
-export function newRow(reading, key) {
+export function newRow(reading, key, { formats = [] } = {}) {
   return {
     key,
     read: reading.title,
@@ -235,8 +282,65 @@ export function newRow(reading, key) {
     seasonChosen: false,
     season: null,
     type: searchPlan(reading).type,
-    format: null,
+    format: formatFor(reading, formats),
+    readYear: reading.year ?? null,
+    edition: reading.edition ?? null,
+    sure: reading.sure !== false,
+    doubt: reading.doubt ?? null,
+    matchChosen: false,
     error: null,
     saved: false,
   }
+}
+
+/**
+ * Why a row deserves a closer look before it is ticked, in plain words, or
+ * an empty list when nothing stands out (Nano, 2026-12-20: "flag a fuzzy or
+ * questionable match so the user will know to pay close attention").
+ *
+ * Two kinds of doubt:
+ *   * the reading: the photo reader said part of the title was a guess
+ *   * the match: TMDB's best guess has a different title from the spine, a
+ *     different year from one printed on it, or shares its title with
+ *     another film (a remake: Clash of the Titans 1981 and 2010)
+ *
+ * Doubts about the match go away once a person picks a match themselves.
+ * A doubt about the reading stays: it is about the words on the spine.
+ */
+export function checkReasons(row) {
+  const reasons = []
+  if (row?.sure === false) {
+    reasons.push(row.doubt ? `Hard to read: ${row.doubt}` : 'The spine was hard to read')
+  }
+  const match = row?.match
+  if (!match || row.matchChosen) return reasons
+
+  const readKey = titleSortKey(searchTermFor(row.title))
+  const matchKeys = [match.title, match.original_title].map(titleSortKey).filter(Boolean)
+  const titleFits =
+    readKey === '' ||
+    matchKeys.some((k) => k === readKey || containsWords(k, readKey) || containsWords(readKey, k))
+  if (!titleFits) reasons.push(`TMDB's closest title is "${match.title}"`)
+
+  const matchYear = Number(match.year)
+  if (row.readYear && matchYear && Math.abs(matchYear - row.readYear) > 1) {
+    reasons.push(`The spine says ${row.readYear}, this match is ${matchYear}`)
+  } else if (!row.readYear && matchKeys.length > 0) {
+    const sameTitle = (row.candidates ?? []).filter(
+      (c) =>
+        c !== match &&
+        Number(c.tmdb_id) !== Number(match.tmdb_id) &&
+        c.kind === match.kind &&
+        titleSortKey(c.title) === titleSortKey(match.title),
+    )
+    if (sameTitle.length > 0) {
+      const years = [match, ...sameTitle].map((c) => c.year).filter(Boolean)
+      reasons.push(
+        years.length > 1
+          ? `More than one film has this title (${[...new Set(years)].sort().join(', ')}). Check the year`
+          : 'More than one film has this title. Check the year',
+      )
+    }
+  }
+  return reasons
 }
