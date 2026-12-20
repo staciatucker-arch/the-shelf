@@ -145,7 +145,7 @@ export default function FilmDetail({ film, userId, triggers = null, onOpenTrigge
                 (Nano, 2026-12-20). Inside the cover's box, so the two-column
                 layout on wider screens is untouched. */}
             {isTmdbPlaceholder(film) && (
-              <p className="detail-art-note muted">Poster from TMDB · add your own photo</p>
+              <p className="detail-art-note muted">Poster from TMDB</p>
             )}
           </div>
 
