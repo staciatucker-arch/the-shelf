@@ -104,6 +104,12 @@ function FeedbackBox() {
   const [text, setText] = useState('')
   const [state, setState] = useState('idle') // idle | sending | sent | error
   const [error, setError] = useState('')
+  const boxRef = useRef(null)
+
+  // Bring the box, Send included, into view inside the menu when it opens.
+  useEffect(() => {
+    if (open) boxRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
+  }, [open])
 
   async function send() {
     const message = text.trim()
@@ -137,7 +143,7 @@ function FeedbackBox() {
   }
 
   return (
-    <div className="feedback-box">
+    <div className="feedback-box" ref={boxRef}>
       <h3 className="group-label menu-label">Send feedback</h3>
       {state === 'sent' ? (
         <p className="muted">✓ Sent. Thank you!</p>
