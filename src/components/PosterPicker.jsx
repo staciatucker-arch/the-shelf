@@ -58,7 +58,7 @@ import PosterCropper from './PosterCropper.jsx'
  * screen is exactly what will be stored — including its orientation, which is
  * the one thing a phone photo routinely gets wrong.
  */
-export default function PosterPicker({ film, chosen, onChoose, onRevert, onRemove, disabled }) {
+export default function PosterPicker({ film, chosen, upcoming = null, onChoose, onRevert, onRemove, disabled }) {
   const [working, setWorking] = useState(false)
   const [error, setError] = useState(null)
   const [dragging, setDragging] = useState(false)
@@ -149,7 +149,11 @@ export default function PosterPicker({ film, chosen, onChoose, onRevert, onRemov
   }
 
   // What the film has on it now, as opposed to what is about to replace it.
-  const existingUrl = film?.poster_url ?? null
+  // `upcoming` is what the match will write if no photo is chosen: a TMDB
+  // poster as a placeholder, or its removal (2026-12-20). Shown here so the
+  // picture and the words agree with what Save will do.
+  const existingUrl = upcoming ? upcoming.poster_url : (film?.poster_url ?? null)
+  const existingIsTmdb = upcoming ? upcoming.poster_source === 'tmdb' : film?.poster_source === 'tmdb'
   const showing = previewUrl ?? (chosen?.cleared ? null : existingUrl)
 
   const caption = (() => {
@@ -157,6 +161,7 @@ export default function PosterPicker({ film, chosen, onChoose, onRevert, onRemov
     // Pixel dimensions used to be shown here. They were machinery: nothing a
     // person does next depends on 1050×787.
     if (chosen?.blob) return 'New cover ready. Press Save to keep it.'
+    if (chosen?.cleared && existingIsTmdb) return 'TMDB’s poster won’t be used. Press Undo to keep it.'
     if (chosen?.cleared) return 'This cover will be deleted when you press Save.'
     // Drag and paste are named, on a computer only. They were deliberately
     // left unannounced when this was built, on the theory that somebody who
@@ -165,6 +170,10 @@ export default function PosterPicker({ film, chosen, onChoose, onRevert, onRemov
     // nobody is told about is found by accident or not at all. Phones, where
     // there is nothing to drag from and rarely a clipboard image, keep the
     // shorter wording.
+    // Nano's wording, 2026-12-20.
+    if (existingUrl && existingIsTmdb) {
+      return 'Using TMDB’s poster for now. Add a photo of your own copy to replace it.'
+    }
     if (existingUrl) {
       return touch
         ? 'This is the cover on your shelf.'
@@ -302,7 +311,15 @@ export default function PosterPicker({ film, chosen, onChoose, onRevert, onRemov
           ) : null}
         </div>
 
-        <p className="poster-caption muted">{caption}</p>
+        {/* The TMDB line is green so it stands out (Nano, 2026-12-20). */}
+        <p
+          className={
+            'poster-caption ' +
+            (existingIsTmdb && existingUrl && !chosen ? 'poster-caption-tmdb' : 'muted')
+          }
+        >
+          {caption}
+        </p>
 
         {error && (
           <p className="error" role="alert">

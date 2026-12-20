@@ -1,3 +1,4 @@
+import { isTmdbPlaceholder } from '../lib/poster.js'
 import { displayTitle, displayYear } from '../lib/collection.js'
 
 /**
@@ -27,7 +28,16 @@ export default function FilmCard({ film, onOpen, selecting = false, pickNumber =
             </span>
           )}
           {film.poster_url ? (
-            <img src={film.poster_url} alt="" loading="lazy" />
+            <>
+              <img src={film.poster_url} alt="" loading="lazy" />
+              {/* A TMDB poster standing in until a photo is taken
+                  (2026-12-20). Small, on the cover, not under it. */}
+              {isTmdbPlaceholder(film) && (
+                <span className="tmdb-tag" title="TMDB poster. Take a photo to use your own cover.">
+                  TMDB
+                </span>
+              )}
+            </>
           ) : (
             <div className="no-poster">no poster</div>
           )}

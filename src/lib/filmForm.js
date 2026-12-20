@@ -412,7 +412,7 @@ export function matchPatch(match, { season = null } = {}) {
   }
 }
 
-export function newFilmRow(form, { id, match = null, season = null, poster = null } = {}) {
+export function newFilmRow(form, { id, match = null, season = null, poster = null, placeholder = null } = {}) {
   const row = formToRow(form)
 
   // Poster columns are absent unless a poster was actually stored against
@@ -422,7 +422,8 @@ export function newFilmRow(form, { id, match = null, season = null, poster = nul
   // poster; it can only carry one that has already been uploaded.
   return {
     ...row,
-    ...(poster ? posterColumns(poster) : {}),
+    // A TMDB placeholder only when no photo was stored (poster.js).
+    ...(poster ? posterColumns(poster) : placeholder ?? {}),
     id,
     tmdb_id: match ? match.tmdb_id : null,
     tmdb_kind: match ? kindOfMatch(match) : null,
