@@ -663,7 +663,14 @@ export default function App() {
 
   const cardFor = (film) => {
     if (!selecting) {
-      return <FilmCard key={film.id} film={film} onOpen={() => setOpenFilmId(film.id)} />
+      return (
+        <FilmCard
+          key={film.id}
+          film={film}
+          showCoverTag={filters.covers.length > 0}
+          onOpen={() => setOpenFilmId(film.id)}
+        />
+      )
     }
     const index = selecting.picks.indexOf(film.id)
     return (
@@ -671,6 +678,7 @@ export default function App() {
         key={film.id}
         film={film}
         selecting
+        showCoverTag={filters.covers.length > 0}
         pickNumber={index < 0 ? null : index + 1}
         onOpen={() => {
           const next = togglePick(selecting.picks, film.id)
