@@ -2242,3 +2242,6 @@ button.danger {
 /* "Using TMDB's poster for now…" in the Cover box: green, so it pops
    (Nano, 2026-12-20). */
 .poster-caption-tmdb { color: var(--green); font-weight: 700; }
+
+/* Under a TMDB placeholder on the film's panel (2026-12-20). */
+.detail-art-note { margin: 0.35rem 0 0; font-size: 0.8rem; text-align: center; }

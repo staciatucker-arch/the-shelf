@@ -1,3 +1,4 @@
+import { isTmdbPlaceholder } from '../lib/poster.js'
 import { useEffect, useRef } from 'react'
 import { useBackToClose } from './useBackToClose.js'
 import {
@@ -139,6 +140,12 @@ export default function FilmDetail({ film, userId, triggers = null, onOpenTrigge
               <img src={film.poster_url} alt={`Cover of ${title}`} />
             ) : (
               <div className="no-poster">no poster</div>
+            )}
+            {/* Under the cover, where the decision to swap it is made
+                (Nano, 2026-12-20). Inside the cover's box, so the two-column
+                layout on wider screens is untouched. */}
+            {isTmdbPlaceholder(film) && (
+              <p className="detail-art-note muted">Poster from TMDB · add your own photo</p>
             )}
           </div>
 

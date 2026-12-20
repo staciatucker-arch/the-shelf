@@ -5,7 +5,7 @@ import { displayTitle, displayYear } from '../lib/collection.js'
  * One tile in the grid. Opening a film is FilmDetail's job — a tile stays a
  * tile, so the shelf never reflows under a tap.
  */
-export default function FilmCard({ film, onOpen, selecting = false, pickNumber = null }) {
+export default function FilmCard({ film, onOpen, selecting = false, pickNumber = null, showCoverTag = false }) {
   const title = displayTitle(film.title)
   const year = displayYear(film)
   const picked = pickNumber != null
@@ -30,9 +30,11 @@ export default function FilmCard({ film, onOpen, selecting = false, pickNumber =
           {film.poster_url ? (
             <>
               <img src={film.poster_url} alt="" loading="lazy" />
-              {/* A TMDB poster standing in until a photo is taken
-                  (2026-12-20). Small, on the cover, not under it. */}
-              {isTmdbPlaceholder(film) && (
+              {/* A TMDB poster standing in until a photo is taken. Shown
+                  only while filtering by Cover (Nano, 2026-12-20): on every
+                  card it made the shelf look like a to-do list. The film's
+                  own panel says it in words. */}
+              {showCoverTag && isTmdbPlaceholder(film) && (
                 <span className="tmdb-tag" title="TMDB poster. Take a photo to use your own cover.">
                   TMDB
                 </span>
