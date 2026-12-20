@@ -102,11 +102,18 @@ export default function MultiSelect({ label, options, selected, onChange }) {
             ))}
             {shownItems.length === 0 && <p className="muted multi-none">Nothing matches.</p>}
           </div>
-          {selected.length > 0 && (
-            <button type="button" className="ghost multi-clear" onClick={() => onChange([])}>
-              Clear
+          {/* A clear way out (Nano, 2026-12-20): Done closes the list and
+              keeps the ticks, beside Clear when something is ticked. */}
+          <div className="multi-actions">
+            {selected.length > 0 && (
+              <button type="button" className="ghost multi-clear" onClick={() => onChange([])}>
+                Clear
+              </button>
+            )}
+            <button type="button" className="multi-done" onClick={() => setOpen(false)}>
+              Done
             </button>
-          )}
+          </div>
         </div>
       )}
     </div>

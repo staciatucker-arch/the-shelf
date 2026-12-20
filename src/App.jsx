@@ -858,6 +858,7 @@ export default function App() {
               open={filtersOpen}
               values={filterValues}
               filters={filters}
+              shown={shown}
               onChange={setFilters}
               onClear={() => setFilters(EMPTY_FILTERS)}
               onClose={() => setFiltersOpen(false)}

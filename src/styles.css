@@ -460,7 +460,8 @@ button.ghost {
 .multi-narrow { width: 100%; margin: 0 0 0.4rem; font-size: 0.85rem; }
 .multi-options { max-height: 45vh; overflow-y: auto; display: flex; flex-direction: column; }
 .multi-none { margin: 0.25rem 0; font-size: 0.85rem; }
-.multi-clear { width: 100%; margin: 0.4rem 0 0; font-size: 0.8rem; }
+.multi-actions { display: flex; gap: 0.4rem; margin-top: 0.4rem; }
+.multi-actions button { flex: 1; margin: 0; font-size: 0.85rem; }
 
 /* --- the grid ---------------------------------------------------------- */
 

@@ -25,7 +25,7 @@ const GROUPS = [
 // Each group is a dropdown (Stacia, 2026-10-18). As checkboxes the groups ran
 // to 107 boxes and three screens of scrolling on a phone; as dropdowns all
 // seven fit on one.
-export default function FilterPanel({ open, values, filters, onChange, onClear, onClose, onManageCategories }) {
+export default function FilterPanel({ open, values, filters, shown = null, onChange, onClear, onClose, onManageCategories }) {
   if (!open) return null
 
   const set = (group) => (next) => onChange({ ...filters, [group]: next })
@@ -65,8 +65,9 @@ export default function FilterPanel({ open, values, filters, onChange, onClear, 
         <button type="button" className="ghost" onClick={onClear} disabled={!activeCount}>
           Clear all
         </button>
+        {/* Says what Done leads to once a filter is on (Nano, 2026-12-20). */}
         <button type="button" onClick={onClose}>
-          Done
+          {activeCount && shown != null ? `Show ${shown} ${shown === 1 ? 'title' : 'titles'}` : 'Done'}
         </button>
       </div>
     </div>
