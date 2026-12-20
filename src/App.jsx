@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { supabase } from './lib/supabase.js'
+import { supabase, openedFromRecoveryLink } from './lib/supabase.js'
 import Login from './components/Login.jsx'
+import SetPassword from './components/SetPassword.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import UpdateBanner from './components/UpdateBanner.jsx'
 import UserMenu from './components/UserMenu.jsx'
@@ -246,6 +247,7 @@ export default function App() {
     return () => clearTimeout(t)
   }, [shareNotice])
   const [triggerSettingsOpen, setTriggerSettingsOpen] = useState(false)
+  const [recovering, setRecovering] = useState(openedFromRecoveryLink)
 
   useEffect(() => {
     // `keepSession`, not a plain set: the library announces the same person
@@ -256,11 +258,36 @@ export default function App() {
       setSession((current) => keepSession(current, data.session))
       setCheckingSession(false)
     })
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
       setSession((current) => keepSession(current, next))
+      // A Forgot password link: ask for the new password before the shelf.
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true)
     })
     return () => sub.subscription.unsubscribe()
   }, [])
+
+  // Which household this person belongs to (2026-12-20). undefined while
+  // unknown, null when they belong to none — the database then shows them an
+  // empty shelf and refuses every add, and the empty shelf says why.
+  const [household, setHousehold] = useState(undefined)
+  useEffect(() => {
+    if (!userId) return undefined
+    let live = true
+    setHousehold(undefined)
+    supabase
+      .from('households')
+      .select('id,name')
+      .limit(1)
+      .then(({ data, error }) => {
+        if (!live) return
+        // A failed check is not "no household": leave it unknown.
+        if (error) return
+        setHousehold(data.length > 0 ? data[0] : null)
+      })
+    return () => {
+      live = false
+    }
+  }, [userId])
 
   const loadFilms = useCallback(async () => {
     // The error stays on screen until this succeeds, so that pressing Try
@@ -621,6 +648,10 @@ export default function App() {
     )
   }
 
+  if (session && recovering) {
+    return <SetPassword onDone={() => setRecovering(false)} />
+  }
+
   if (!session) {
     return (
       <>
@@ -856,6 +887,20 @@ export default function App() {
                     </button>
                   )}
                 </>
+              ) : films.length === 0 && !isNarrowed ? (
+                /* A new household's first look (2026-12-20). An account
+                   nobody has put in a household sees the same empty shelf,
+                   so it is told why instead. ⚠ Draft wording. */
+                household === null ? (
+                  <p className="empty-state">
+                    Your account isn’t linked to a shelf yet. Ask the person who invited you to
+                    finish setting it up.
+                  </p>
+                ) : (
+                  <p className="empty-state">
+                    Your shelf is empty. Tap <strong>+ Add Film</strong> to add your first title.
+                  </p>
+                )
               ) : (
                 <p className="empty-state">
                   No titles match. Try a shorter search, or clear the filters.

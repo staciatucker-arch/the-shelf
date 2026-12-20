@@ -19,6 +19,13 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       title="The Shelf couldn’t start."
       detail="Nothing has been lost — this is the app failing to draw itself, not your collection. Reloading usually fixes it. If it keeps happening, the message below is the useful part to pass on."
     >
+      {/* The preview copy says so on every screen (Nano, 2026-12-20), so it
+          is never mistaken for the app the testers have. ⚠ Draft wording. */}
+      {__PREVIEW__ && (
+        <p className="preview-badge" role="note">
+          Preview · real shelf data
+        </p>
+      )}
       <App />
     </ErrorBoundary>
   </React.StrictMode>,

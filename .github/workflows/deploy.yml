@@ -7,6 +7,13 @@
 
 name: Deploy to Pages
 
+# Two copies are published together (Nano, 2026-12-20):
+#   main     → https://staciatucker-arch.github.io/the-shelf/          (everyone, beta testers included)
+#   preview  → https://staciatucker-arch.github.io/the-shelf/preview/  (try a change on a phone first)
+# Every deploy rebuilds both, each from its own branch, because a Pages deploy
+# replaces the whole site. With no preview branch, only main is published.
+# A push to preview starts this workflow on main (preview.yml), because Pages
+# only accepts deploys from main. ⚠ Both copies use the same database.
 on:
   push:
     branches: [main]
@@ -27,6 +34,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
 
       - uses: actions/setup-node@v4
         with:
@@ -36,6 +45,32 @@ jobs:
       - run: npm ci
 
       - run: npm run build
+
+      - name: Is there a preview branch?
+        id: preview
+        run: |
+          if git ls-remote --exit-code --heads origin preview >/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.preview.outputs.exists == 'true'
+        with:
+          ref: preview
+          path: preview-src
+
+      - name: Build the preview copy into dist/preview
+        if: steps.preview.outputs.exists == 'true'
+        working-directory: preview-src
+        env:
+          SHELF_PREVIEW: '1'
+        run: |
+          npm ci
+          npm run build
+          rm -rf ../dist/preview
+          mv dist ../dist/preview
 
       - uses: actions/configure-pages@v5
 

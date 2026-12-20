@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { supabase } from '../lib/supabase.js'
 import StatsBar from './StatsBar.jsx'
 
 /**
@@ -84,8 +85,83 @@ export default function UserMenu({
           )}
         </>
       )}
+      <FeedbackBox />
       <button type="button" className="ghost" onClick={onSignOut}>
         Sign out
+      </button>
+    </div>
+  )
+}
+
+/**
+ * Send feedback (beta, 2026-12-20). Saved to the `feedback` table, never
+ * emailed: this is public code and no address belongs in it. The build stamp
+ * goes with it, so a report can be matched to the version that was open.
+ * ⚠ Draft wording.
+ */
+function FeedbackBox() {
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState('')
+  const [state, setState] = useState('idle') // idle | sending | sent | error
+  const [error, setError] = useState('')
+
+  async function send() {
+    const message = text.trim()
+    if (!message) return
+    setState('sending')
+    const { error } = await supabase
+      .from('feedback')
+      .insert({ message: message.slice(0, 4000), build: String(__BUILD_STAMP__).slice(0, 100) })
+    if (error) {
+      setError(error.message)
+      setState('error')
+      return
+    }
+    setText('')
+    setState('sent')
+  }
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className="ghost"
+        onClick={() => {
+          setOpen(true)
+          setState('idle')
+        }}
+      >
+        Send feedback
+      </button>
+    )
+  }
+
+  return (
+    <div className="feedback-box">
+      <h3 className="group-label menu-label">Send feedback</h3>
+      {state === 'sent' ? (
+        <p className="muted">✓ Sent. Thank you!</p>
+      ) : (
+        <>
+          <textarea
+            rows={4}
+            maxLength={4000}
+            value={text}
+            placeholder="What worked, what didn’t, what you expected…"
+            onChange={(e) => setText(e.target.value)}
+          />
+          {state === 'error' && (
+            <p className="error" role="alert">
+              Not sent: {error} Your note is still here, so try again.
+            </p>
+          )}
+          <button type="button" onClick={send} disabled={state === 'sending' || !text.trim()}>
+            {state === 'sending' ? 'Sending…' : 'Send'}
+          </button>
+        </>
+      )}
+      <button type="button" className="ghost" onClick={() => setOpen(false)}>
+        Close
       </button>
     </div>
   )
