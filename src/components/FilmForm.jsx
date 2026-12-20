@@ -644,6 +644,12 @@ export default function FilmForm({
             <PosterPicker
               film={film}
               chosen={poster}
+              upcoming={placeholderPosterWrite({
+                film: adding ? null : film,
+                match,
+                matchTouched: adding || matchTouched,
+                coverTouched: Boolean(poster),
+              })}
               onChoose={setPoster}
               // Backing out — of a new pick, or of a removal not yet saved.
               // Either way the poster becomes untouched again, which is what
